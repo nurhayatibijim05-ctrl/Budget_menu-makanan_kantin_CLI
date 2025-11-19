@@ -1,0 +1,164 @@
+# jajan.py
+# Game Uang Jajan (lebih robust + riwayat belanja)
+from typing import List, Tuple
+
+def format_rp(n: int) -> str:
+    return f"Rp{n:,}".replace(",", ".")
+
+def input_int(prompt: str, default: int = None) -> int:
+    """Baca input sebagai integer, ulangi sampai valid. Kalau kosong dan default ada, pakai default."""
+    while True:
+        s = input(prompt).strip()
+        if s == "" and default is not None:
+            return default
+        try:
+            val = int(s)
+            if val < 0:
+                print("Masukkan angka >= 0.")
+                continue
+            return val
+        except ValueError:
+            print("Input bukan angka. Coba lagi.")
+
+# Daftar menu sebagai list supaya ada nomor urut
+MENU: List[Tuple[str, int]] = [
+    ("Cilok", 3000),
+    ("Es Teh", 4000),
+    ("Roti Bakar", 8000),
+    ("Tahu Crispy", 5000),
+    ("Sosis Bakar", 7000),
+    ("Mie Goreng Cup", 6000),
+    ("Nasi Kucing", 2000),
+]
+
+def tampilkan_menu():
+    print("\n--- Daftar Jajanan ---")
+    for i, (nama, harga) in enumerate(MENU, start=1):
+        print(f"{i}. {nama} - {format_rp(harga)}")
+    print("----------------------")
+
+def bisa_dibeli(saldo: int):
+    print("\n--- Yang Bisa Kamu Beli ---")
+    mampu = False
+    for nama, harga in MENU:
+        if saldo >= harga:
+            print(f"- {nama} ({format_rp(harga)})")
+            mampu = True
+    if not mampu:
+        print("Kamu tidak bisa membeli apa pun dengan saldo sekarang.")
+    print("----------------------------")
+
+def find_item_by_name(name: str):
+    """Cari item case-insensitive, kembalikan (index, (nama, harga)) atau None."""
+    name_lower = name.strip().lower()
+    for idx, (nama, harga) in enumerate(MENU):
+        if nama.lower() == name_lower:
+            return idx, (nama, harga)
+    return None
+
+def main():
+    print("=== Game Uang Jajan ===")
+    saldo = input_int("Masukkan uang jajan kamu (contoh: 10000). Tekan Enter untuk default Rp10.000: ", default=10000)
+    
+    riwayat = []  # <-- fitur baru: menyimpan riwayat pembelian
+
+    while True:
+        print(f"\nUang kamu sekarang: {format_rp(saldo)}")
+        print("1. Lihat menu jajanan")
+        print("2. Lihat yang bisa dibeli dengan uangmu")
+        print("3. Beli jajanan (pilih nomor atau ketik nama)")
+        print("4. Lihat riwayat belanja")
+        print("5. Keluar")
+        pilih = input("Pilih menu (1-5): ").strip()
+
+        if pilih == "1":
+            tampilkan_menu()
+
+        elif pilih == "2":
+            bisa_dibeli(saldo)
+
+        elif pilih == "3":
+            tampilkan_menu()
+            pilihan = input("Ketik nomor item atau nama item yang mau dibeli (atau 'batal'): ").strip()
+            if pilihan.lower() == "batal" or pilihan == "":
+                print("Batal membeli.")
+                continue
+
+            # coba nomor dulu
+            item_chosen = None
+            if pilihan.isdigit():
+                idx = int(pilihan) - 1
+                if 0 <= idx < len(MENU):
+                    item_chosen = (idx, MENU[idx])
+                else:
+                    print("Nomor tidak ada di menu.")
+                    continue
+            else:
+                found = find_item_by_name(pilihan)
+                if found:
+                    item_chosen = found
+                else:
+                    print("Nama item tidak ditemukan. Coba ketik nomor dari menu.")
+                    continue
+
+            idx, (nama, harga) = item_chosen
+
+            # minta jumlah (default 1)
+            jumlah = input_int(f"Berapa banyak {nama} yang ingin dibeli? (default 1): ", default=1)
+            if jumlah == 0:
+                print("Jumlah 0, batal pembelian.")
+                continue
+
+            total = harga * jumlah
+            print(f"Total = {format_rp(total)}")
+
+            if saldo >= total:
+                konfir = input("Konfirmasi pembelian? (y/n): ").strip().lower()
+                if konfir == "y":
+                    saldo -= total
+                    print(f"Kamu membeli {jumlah} x {nama} seharga {format_rp(total)}. Sisa uang: {format_rp(saldo)}")
+                    
+                    # Simpan riwayat
+                    riwayat.append((nama, jumlah, total))
+                else:
+                    print("Pembelian dibatalkan.")
+            else:
+                print("Uangmu tidak cukup untuk pembelian ini.")
+
+        elif pilih == "4":
+            if not riwayat:
+                print("\nRiwayat belanja masih kosong.")
+            else:
+                print("\n--- Riwayat Belanja Kamu ---")
+                for item, jml, total in riwayat:
+                    print(f"- {jml} x {item} = {format_rp(total)}")
+                print("-----------------------------")
+
+        elif pilih == "5":
+            print("Keluar dari game. Terima kasih!")
+            break
+
+        else:
+            print("Pilihan tidak valid, coba lagi.")
+
+        # cek saldo minimal
+        min_price = min(harga for _, harga in MENU)
+        if saldo < min_price:
+            print(f"\nSaldo {format_rp(saldo)} < harga jajanan termurah {format_rp(min_price)}.")
+            lagi = input("Mau top-up/isi ulang? (masukkan angka) atau ketik 'tidak' untuk keluar: ").strip()
+            if lagi.lower() == "tidak" or lagi == "":
+                print("Game selesai. Sampai jumpa!")
+                break
+            else:
+                try:
+                    tambah = int(lagi)
+                    if tambah > 0:
+                        saldo += tambah
+                        print(f"Saldo bertambah. Saldo sekarang {format_rp(saldo)}")
+                    else:
+                        print("Top-up harus lebih dari 0. Lanjutkan game.")
+                except ValueError:
+                    print("Input top-up tidak valid. Lanjutkan game.")
+
+if __name__ == "__main__":
+    main()
